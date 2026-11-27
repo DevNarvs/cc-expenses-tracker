@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Track expenses you put on your card for others and see what you're still owed.">
+  <title>Expense Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="shell top-inner">
+      <span class="wordmark"><span class="brand-icon" aria-hidden="true"></span> Expense Tracker</span>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="auth-panel" id="connection-panel" aria-labelledby="connection-title">
+      <h1 id="connection-title">Expense Tracker</h1>
+      <p id="connection-message" role="status">Connecting to Google Sheets…</p>
+      <form id="login-form" hidden>
+        <label>Tracker passphrase<input name="passphrase" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary">Sign in</button>
+      </form>
+      <button type="button" class="secondary" id="reconnect" hidden>Retry connection</button>
+    </section>
+    <div id="tracker" hidden>
+    <section class="hero" aria-labelledby="title">
+      <div class="intro">
+        <h1 id="title">Expenses to recover</h1>
+        <p>Track what you charged for others and what they’ve paid back.</p>
+      </div>
+      <button type="button" class="primary" id="add"><span aria-hidden="true">＋</span> Add expense</button>
+    </section>
+    <p class="notice" id="notice" role="status" hidden></p>
+    <section class="cycle-bar" aria-label="Statement cycle controls">
+      <label for="cycle-view">Statement cycle</label>
+      <select id="cycle-view"><option value="all">All cycles</option></select>
+      <button type="button" class="secondary" id="add-cycle">＋ New cycle</button>
+      <button type="button" class="quiet" id="edit-cycle" hidden>Edit cycle</button>
+    </section>
+    <section class="summary" aria-label="Expense summary">
+      <div class="stat"><h2>Still owed</h2><strong id="owed"></strong><p id="owed-note"></p></div>
+      <div class="stat"><h2>Reimbursed</h2><strong id="received"></strong><p id="received-note"></p></div>
+      <div class="stat"><h2>Total logged</h2><strong id="total"></strong><p id="total-note"></p></div>
+    </section>
+    <section class="portfolio" aria-labelledby="expense-list-title">
+      <div class="section-head">
+        <h2 id="expense-list-title">Expenses</h2>
+        <label class="currency">Currency
+          <select id="currency" title="Changes the currency label for all expenses. Amounts are not converted.">
+            <option>PHP</option><option>USD</option><option>SGD</option><option>MYR</option><option>EUR</option><option>GBP</option><option>AUD</option><option>CAD</option><option>HKD</option><option>INR</option>
+          </select>
+        </label>
+      </div>
+      <div class="filters" role="group" aria-label="Filter expenses" id="filters" hidden>
+        <button type="button" class="quiet" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" class="quiet" data-filter="open" aria-pressed="false">Outstanding</button>
+        <button type="button" class="quiet" data-filter="settled" aria-pressed="false">Reimbursed</button>
+      </div>
+      <div class="empty" id="empty">
+        <div class="empty-art" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h3 id="empty-title">Add your first expense</h3>
+        <p id="empty-description">Start with an item you put on your card for someone else.</p>
+        <button type="button" class="secondary" id="empty-add">＋ Add expense</button>
+      </div>
+      <ul class="expense-list" id="expenses" aria-label="Expense items"></ul>
+    </section>
+    <footer class="cloud-footer">
+      <span>Saved to Google Sheets</span>
+      <button type="button" class="quiet" id="import-data">Import backup</button>
+      <button type="button" class="quiet" id="export-data">Download backup</button>
+      <button type="button" class="quiet" id="sign-out">Sign out</button>
+    </footer>
+    </div>
+  </main>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <form id="import-form">
+      <div class="dialog-head"><h2 id="import-title">Import tracker backup</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+      <p>Add expenses and cycles from a JSON backup to this tracker. Entries already present are skipped.</p>
+      <label>Backup file<input type="file" name="backup" accept=".json,application/json" required></label>
+      <p class="notice form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close>Cancel</button><button type="submit" class="primary">Import to Google Sheets</button></div>
+    </form>
+  </dialog>
+  <dialog id="cycle-dialog" aria-labelledby="cycle-title">
+    <form id="cycle-form">
+      <div class="dialog-head"><h2 id="cycle-title">New statement cycle</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+      <label>Card nickname<input name="card" required maxlength="60" placeholder="e.g. BPI Rewards"></label>
+      <div class="fields">
+        <label>Cycle starts<input name="start" type="date" required min="1900-01-01" max="9999-12-31"></label>
+        <label>Cycle ends<input name="end" type="date" required min="1900-01-01" max="9999-12-31"></label>
+      </div>
+      <p>Use the dates shown on your credit card statement.</p>
+      <p class="notice form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close>Cancel</button><button type="submit" class="primary">Save cycle</button></div>
+    </form>
+  </dialog>
+  <dialog id="expense-dialog" aria-labelledby="expense-title">
+    <form id="expense-form">
+      <div class="dialog-head"><h2 id="expense-title">Add expense</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+      <label>Item or description<input name="description" required maxlength="100" placeholder="e.g. Team lunch"></label>
+      <div class="fields">
+        <label>Who owes you <span class="optional">(optional)</span><input name="payer" maxlength="80" placeholder="e.g. Work team"></label>
+        <label>Charge date<input name="date" type="date" required min="1900-01-01" max="9999-12-31"></label>
+      </div>
+      <label id="expense-cycle-field" hidden>Statement cycle<select name="cycle" aria-describedby="expense-cycle-help"><option value="unassigned">Unassigned</option></select>
+        <span class="field-help" id="expense-cycle-help">Choose the statement the charge appears on.</span>
+      </label>
+      <div class="fields">
+        <label>Amount to recover<input name="amount" type="number" inputmode="decimal" required min="0.01" max="999999999" step="0.01"></label>
+        <label>Already reimbursed<input name="received" type="number" inputmode="decimal" min="0" max="999999999" step="0.01" placeholder="0.00"></label>
+      </div>
+      <p>For a shared charge, enter only the portion you expect back.</p>
+      <p class="notice form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close>Cancel</button><button type="submit" class="primary">Save expense</button></div>
+    </form>
+  </dialog>
+  <dialog id="reimbursement-dialog" aria-labelledby="reimbursement-title">
+    <form id="reimbursement-form">
+      <div class="dialog-head"><h2 id="reimbursement-title">Record reimbursement</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+      <p id="reimbursement-detail"></p>
+      <label>Amount received<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+      <p class="notice form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close>Cancel</button><button type="submit" class="primary">Record reimbursement</button></div>
+    </form>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <form id="delete-form">
+      <div class="dialog-head"><h2 id="delete-title">Remove expense?</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+      <p id="delete-detail"></p>
+      <p class="notice form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close autofocus>Cancel</button><button type="submit" class="danger">Remove expense</button></div>
+    </form>
+  </dialog>
+  <template id="expense-template">
+    <li class="expense-row">
+      <div class="item">
+        <h3></h3>
+        <p class="item-details"><span class="payer"></span><span class="separator" aria-hidden="true">·</span><time></time></p>
+        <p class="item-details item-cycle" hidden></p>
+      </div>
+      <dl class="amounts">
+        <div><dt>Expense</dt><dd class="expense-amount"></dd></div>
+        <div><dt>Reimbursed</dt><dd class="expense-received"></dd></div>
+        <div><dt>Still owed</dt><dd class="expense-owed"></dd></div>
+      </dl>
+      <div class="row-end">
+        <span class="badge"></span>
+        <div class="row-actions"><button type="button" class="secondary reimburse">Record reimbursement</button><button type="button" class="quiet edit">Edit</button><button type="button" class="quiet remove">Remove</button></div>
+      </div>
+    </li>
+  </template>
+</body>
+</html>
