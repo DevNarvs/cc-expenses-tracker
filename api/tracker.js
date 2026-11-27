@@ -32,7 +32,7 @@ function sessionCookie(value, duration) {
   return cookieName + "=" + value + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" + duration;
 }
 
-export default async function handler(request) {
+async function handler(request) {
   const passphrase = process.env.TRACKER_PASSPHRASE ?? "";
   const secret = process.env.SHEETS_API_KEY ?? "";
   const script = process.env.SHEETS_WEB_APP_URL ?? "";
@@ -98,3 +98,5 @@ export default async function handler(request) {
   }
   return json({ error: "Google Sheets did not accept the request. Check the connection settings." }, 502);
 }
+
+export { handler as GET, handler as POST };
